@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Management System</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f3f5fb;color:#20243a}
+header{background:#202b55;color:white;padding:22px 7%;font-size:24px;font-weight:bold}
+.container{max-width:1100px;margin:35px auto;padding:20px}
+.card{background:white;padding:25px;border-radius:14px;box-shadow:0 4px 18px #0001;margin-bottom:22px}
+h2{margin-top:0;color:#202b55}
+input{padding:12px;width:100%;margin:8px 0 15px;border:1px solid #ddd;border-radius:7px}
+button{padding:11px 18px;border:0;border-radius:7px;background:#465de4;color:white;cursor:pointer;margin:3px}
+button:hover{opacity:.85}
+.delete{background:#e54848}
+.edit{background:#159c70}
+table{width:100%;border-collapse:collapse}
+th,td{padding:13px;text-align:left;border-bottom:1px solid #eee}
+th{background:#edf0ff}
+.search{max-width:350px}
+@media(max-width:600px){.container{padding:10px;overflow-x:auto}table{min-width:600px}}
+</style>
+</head>
+<body>
+
+<header>🎓 Student Management System</header>
+
+<div class="container">
+
+<div class="card">
+<h2>Add / Update Student</h2>
+
+<form id="studentForm">
+<input type="hidden" id="studentId">
+
+<label>Student Name</label>
+<input type="text" id="name" placeholder="Enter student name" required>
+
+<label>Email</label>
+<input type="email" id="email" placeholder="Enter email" required>
+
+<label>Course</label>
+<input type="text" id="course" placeholder="Enter course" required>
+
+<label>Phone</label>
+<input type="text" id="phone" placeholder="Enter phone number" required>
+
+<button type="submit" id="saveBtn">Add Student</button>
+<button type="button" onclick="resetForm()">Clear</button>
+</form>
+</div>
+
+<div class="card">
+<h2>Student Records</h2>
+<input class="search" id="search" placeholder="Search students..." oninput="loadStudents()">
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Email</th>
+<th>Course</th>
+<th>Phone</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="studentTable">
+<tr><td colspan="6">Loading...</td></tr>
+</tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+const API="/api/students";
+
+async function loadStudents(){
+ try{
+  const response=await fetch(API);
+  if(!response.ok) throw new Error("Could not load students");
+  const students=await response.json();
+  const query=document.getElementById("search").value.toLowerCase();
+  const filtered=students.filter(s=>
+   [s.name,s.email,s.course,s.phone].some(v=>
+    String(v||"").toLowerCase().includes(query)
+   )
+  );
+  document.getElementById("studentTable").innerHTML=
+   filtered.length ? filtered.map(s=>`
+   <tr>
+    <td>${s.id}</td>
+    <td>${escapeHTML(s.name)}</td>
+    <td>${escapeHTML(s.email)}</td>
+    <td>${escapeHTML(s.course)}</td>
+    <td>${escapeHTML(s.phone)}</td>
+    <td>
+     <button class="edit" onclick="editStudent(${s.id})">Edit</button>
+     <button class="delete" onclick="deleteStudent(${s.id})">Delete</button>
+    </td>
+   </tr>`).join("") :
+   '<tr><td colspan="6">No students found</td></tr>';
+ }catch(error){
+  document.getElementById("studentTable").innerHTML=
+   '<tr><td colspan="6">Unable to load records. Check backend.</td></tr>';
+ }
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+document.getElementById("studentForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const id=document.getElementById("studentId").value;
+ const student={
+  name:document.getElementById("name").value,
+  email:document.getElementById("email").value,
+  course:document.getElementById("course").value,
+  phone:document.getElementById("phone").value
+ };
+ try{
+  const response=await fetch(id?`${API}/${id}`:API,{
+   method:id?"PUT":"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify(student)
+  });
+  if(!response.ok) throw new Error("Save failed");
+  alert(id?"Student updated!":"Student added!");
+  resetForm();
+  loadStudents();
+ }catch(error){alert("Save failed. Check backend and database.");}
+});
+
+async function editStudent(id){
+ try{
+  const response=await fetch(`${API}/${id}`);
+  if(!response.ok) throw new Error();
+  const s=await response.json();
+  document.getElementById("studentId").value=s.id;
+  document.getElementById("name").value=s.name;
+  document.getElementById("email").value=s.email;
+  document.getElementById("course").value=s.course;
+  document.getElementById("phone").value=s.phone;
+  document.getElementById("saveBtn").textContent="Update Student";
+  window.scrollTo(0,0);
+ }catch(e){alert("Could not load student.");}
+}
+
+async function deleteStudent(id){
+ if(!confirm("Are you sure you want to delete this student?"))return;
+ try{
+  const response=await fetch(`${API}/${id}`,{method:"DELETE"});
+  if(!response.ok) throw new Error();
+  alert("Student deleted!");
+  loadStudents();
+ }catch(e){alert("Delete failed.");}
+}
+
+function resetForm(){
+ document.getElementById("studentForm").reset();
+ document.getElementById("studentId").value="";
+ document.getElementById("saveBtn").textContent="Add Student";
+}
+
+loadStudents();
+</script>
+</body>
+</html>
